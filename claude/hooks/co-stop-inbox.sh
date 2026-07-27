@@ -8,16 +8,18 @@
 input=$(cat)
 [ "$(printf '%s' "$input" | jq -r '.stop_hook_active // false')" = "true" ] && exit 0
 read_field() { printf '%s' "$input" | python3 -c "import json,sys
-try: print(json.load(sys.stdin).get('$1',''))
+try:
+ d=json.load(sys.stdin); v=d.get('$1',''); print(v if isinstance(v,str) else '')
 except Exception: print('')" 2>/dev/null; }
 cwd=$(read_field cwd); [ -n "$cwd" ] || cwd="$PWD"
 tpath=$(read_field transcript_path)
+last_assistant_message=$(read_field last_assistant_message)
 # resolve this script's real dir (follow symlinks) so co_store.py is importable next to it
 src="${BASH_SOURCE[0]:-$0}"; while [ -L "$src" ]; do d="$(cd -P "$(dirname "$src")" && pwd)"; src="$(readlink "$src")"; [ "${src#/}" = "$src" ] && src="$d/$src"; done
 HOOKDIR="$(cd -P "$(dirname "$src")" && pwd)"
 PY="$HOME/.headroom/venv/bin/python"; [ -x "$PY" ] || PY="$(command -v python3 || true)"
 [ -n "$PY" ] || exit 0
-reason=$(HOOKDIR="$HOOKDIR" WS="${CONDUCTOR_WORKSPACE_NAME:-$(basename "$cwd")}" TRANSCRIPT="$tpath" "$PY" - <<'PY' 2>/dev/null
+reason=$(HOOKDIR="$HOOKDIR" WS="${CONDUCTOR_WORKSPACE_NAME:-$(basename "$cwd")}" TRANSCRIPT="$tpath" LAST_ASSISTANT_MESSAGE="$last_assistant_message" "$PY" - <<'PY' 2>/dev/null
 import os, re, sys, json
 sys.path.insert(0, os.environ["HOOKDIR"])
 import co_store
@@ -38,11 +40,13 @@ if msgs:
     co_store.log_activity("inbox", n=len(msgs))
 
 # (2) handoff nudge: did this turn mention a CONNECTED workspace?
-prs = co_store.peers(ws) if ws else set()
+# Connections are stored under the workspace's stable codename. `ws` can be a
+# user-visible Conductor title, so let co_store resolve every current identity.
+prs = co_store.peers() if ws else set()
 tm = co_store.teams()
 tpath = os.environ.get("TRANSCRIPT", "")
-text = ""
-if (prs or tm) and tpath:
+text = (os.environ.get("LAST_ASSISTANT_MESSAGE") or "").strip()
+if not text and (prs or tm) and tpath:
     try:
         with open(tpath) as f:
             rows = f.readlines()[-200:]              # window to find the last assistant turn (NOT `lines` — that's the output accumulator)

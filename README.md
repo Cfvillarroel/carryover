@@ -82,26 +82,31 @@ instead of resetting.
 
 The shared memory + compression work with any agent that routes through the local proxy:
 
-| Tool | Compression + shared memory | Claude extras (🐴/🧠, `/headroom`, save‑to‑memory) |
+| Tool | Compression + shared memory | Agent extras |
 |------|:---------------------------:|:---:|
 | Claude Code | ✅ auto (installer) | ✅ |
-| Conductor | ✅ auto (runs Claude Code) | ✅ |
+| Conductor | ✅ Claude auto · Codex via `carryover wrap codex` | ✅ Claude extras / Codex plugin |
 | Cursor | ✅ `headroom wrap cursor` (paste config) | — |
 | Windsurf / Devin | ✅ OpenAI‑compatible → base URL `http://127.0.0.1:8787/v1` | — |
-| Codex / Copilot / Aider / Cline / Continue / Goose | ✅ `headroom wrap <tool>` | — |
+| Codex | ✅ `headroom wrap codex` | ✅ plugin: auto-recall, inbox, playbooks, save-to-memory prompt |
+| Copilot / Aider / Cline / Continue / Goose | ✅ `headroom wrap <tool>` | — |
 
 ### Set it up in each tool (the cross-tool part)
 
 The memory and compression are shared through the local proxy — each tool just needs to be
 pointed at it **once**. (The proxy must be running: check with `carryover doctor` or `hr-status`.)
 
-- **Claude Code / Conductor** — automatic. `install.sh` already wired the routing; nothing to do.
+- **Claude Code / Conductor (Claude agent)** — automatic. `install.sh` already wired the routing;
+  nothing to do.
 - **Cursor** — run `carryover wrap cursor` (delegates to `headroom wrap cursor`). It prints the
   exact config to paste into Cursor's model settings (points its API base at the proxy). From
   then on, Cursor's AI shares the same memory + compression as Claude.
 - **Windsurf / Devin** — in its AI/model settings, set a custom **OpenAI base URL** to
   `http://127.0.0.1:8787/v1`. (`carryover wrap windsurf` prints this reminder.)
-- **Codex / Aider / Cline / Continue / Goose / Copilot** — `carryover wrap <tool>`.
+- **Codex** — install the Carryover plugin for auto-recall, workspace inbox, `!playbooks`, and the
+  end-of-turn save-to-memory prompt. Run `carryover wrap codex` as well when you want Headroom's
+  proxy compression and shared backend.
+- **Aider / Cline / Continue / Goose / Copilot** — `carryover wrap <tool>`.
 - **Any other OpenAI/Anthropic-compatible tool** — point its base URL at the proxy:
   `http://127.0.0.1:8787` (Anthropic-style) or `http://127.0.0.1:8787/v1` (OpenAI-style).
 
@@ -110,7 +115,8 @@ Two things to keep in mind:
 - **Terminal commands** (`co-dash`, `mem-save`, `co-recall`, `carryover …`) work in **any**
   tool's integrated terminal — they live in your shell (`~/.zshrc`), not in a specific app.
 - **Slash commands** (`/headroom`, `/recall`, `/carryover`, `/wiki-enable`, `/vault`) and the 🐴/🧠 status
-  bar are **Claude Code only**. Other tools get the shared memory + compression, not the slash UI.
+  bar are **Claude Code only**. Codex gets the Carryover lifecycle features through its plugin, not
+  Claude's slash-command UI.
 - A tool is **not** auto-detected — it shares everything only after you point it at the proxy once.
 
 ## Install
@@ -153,6 +159,20 @@ claude plugin install carryover@carryover
 
 You still need the headroom proxy for memory/compression:
 `pip install "headroom-ai[all]" && headroom install apply --memory`.
+
+### Install the Codex plugin (optional)
+
+The same repository is a Codex-compatible plugin marketplace. Install it once, then start a new
+Codex session and review/trust its hooks with `/hooks`:
+
+```bash
+codex plugin marketplace add Cfvillarroel/carryover
+codex plugin add carryover@carryover
+```
+
+The plugin provides automatic recall, inbox delivery, playbook expansion, and the save-to-memory
+continuation prompt. It does not replace the Headroom proxy; run `carryover wrap codex` after
+installing Headroom when you also want compression and a shared backend.
 
 ## Scope: global vs per‑repo
 

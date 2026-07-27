@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/carryover-recall.sh\""
+            "command": "bash \"${PLUGIN_ROOT}/hooks/carryover-recall.sh\"",
+            "statusMessage": "Restoring Carryover context"
           }
         ]
       }
@@ -16,7 +17,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/co-inbox-hook.sh\""
+            "command": "bash \"${PLUGIN_ROOT}/hooks/co-inbox-hook.sh\"",
+            "statusMessage": "Checking Carryover inbox"
           }
         ]
       },
@@ -24,14 +26,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/co-playbook-hook.sh\""
+            "command": "bash \"${PLUGIN_ROOT}/hooks/co-playbook-hook.sh\"",
+            "statusMessage": "Loading Carryover playbook"
           }
         ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Write|Edit|NotebookEdit",
+        "matcher": "apply_patch|Edit|Write",
         "hooks": [
           {
             "type": "command",
@@ -45,7 +48,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/co-stop-inbox.sh\""
+            "command": "bash \"${PLUGIN_ROOT}/hooks/co-stop-inbox.sh\"",
+            "statusMessage": "Checking Carryover messages"
           }
         ]
       },
@@ -53,7 +57,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/mem-prompt.sh\" \"${CLAUDE_PLUGIN_ROOT}\""
+            "command": "bash \"${PLUGIN_ROOT}/hooks/mem-prompt.sh\" \"${PLUGIN_ROOT}\"",
+            "statusMessage": "Preparing Carryover memory prompt"
           }
         ]
       }

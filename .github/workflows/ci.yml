@@ -24,9 +24,11 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, glob
-          for f in glob.glob(".claude-plugin/*.json") + ["hooks/hooks.json"]:
+          for f in glob.glob(".claude-plugin/*.json") + glob.glob(".codex-plugin/*.json") + ["hooks/hooks.json"]:
               json.load(open(f)); print("ok", f)
           PY
+      - name: Codex plugin integration test
+        run: python3 tests/test_codex_plugin.py
       - name: TOML commands valid
         run: |
           python3 - <<'PY'

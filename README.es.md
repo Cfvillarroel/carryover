@@ -88,13 +88,14 @@ contexto te siga en vez de reiniciarse.
 
 La memoria compartida + compresión funcionan con cualquier agente que pase por el proxy local:
 
-| Herramienta | Compresión + memoria compartida | Extras de Claude (🐴/🧠, `/headroom`, guardar en memoria) |
+| Herramienta | Compresión + memoria compartida | Extras del agente |
 |-------------|:-------------------------------:|:---:|
 | Claude Code | ✅ auto (instalador) | ✅ |
-| Conductor | ✅ auto (corre Claude Code) | ✅ |
+| Conductor | ✅ Claude auto · Codex vía `carryover wrap codex` | ✅ extras de Claude / plugin de Codex |
 | Cursor | ✅ `headroom wrap cursor` (pega la config) | — |
 | Windsurf / Devin | ✅ OpenAI‑compatible → base URL `http://127.0.0.1:8787/v1` | — |
-| Codex / Copilot / Aider / Cline / Continue / Goose | ✅ `headroom wrap <tool>` | — |
+| Codex | ✅ `headroom wrap codex` | ✅ plugin: auto-recall, inbox, playbooks, pregunta de guardar memoria |
+| Copilot / Aider / Cline / Continue / Goose | ✅ `headroom wrap <tool>` | — |
 
 ### Configurarlo en cada herramienta (la parte cross-tool)
 
@@ -102,13 +103,17 @@ La memoria y la compresión se comparten a través del proxy local — cada herr
 necesita que la apuntes a él **una vez**. (El proxy debe estar corriendo: revísalo con
 `carryover doctor` o `hr-status`.)
 
-- **Claude Code / Conductor** — automático. El `install.sh` ya dejó el routing; nada que hacer.
+- **Claude Code / Conductor (agente Claude)** — automático. El `install.sh` ya dejó el routing; nada
+  que hacer.
 - **Cursor** — corre `carryover wrap cursor` (delega en `headroom wrap cursor`). Imprime la
   config exacta para pegar en los ajustes de modelo de Cursor (apunta su API base al proxy).
   Desde ahí, la IA de Cursor comparte la misma memoria + compresión que Claude.
 - **Windsurf / Devin** — en sus ajustes de IA/modelo, pon una **OpenAI base URL** personalizada:
   `http://127.0.0.1:8787/v1`. (`carryover wrap windsurf` imprime este recordatorio.)
-- **Codex / Aider / Cline / Continue / Goose / Copilot** — `carryover wrap <tool>`.
+- **Codex** — instalá el plugin de Carryover para auto-recall, inbox de workspaces, `!playbooks` y
+  la pregunta de guardar memoria al terminar. Corré también `carryover wrap codex` si querés la
+  compresión del proxy y el backend compartido de Headroom.
+- **Aider / Cline / Continue / Goose / Copilot** — `carryover wrap <tool>`.
 - **Cualquier otra herramienta compatible con OpenAI/Anthropic** — apunta su base URL al proxy:
   `http://127.0.0.1:8787` (estilo Anthropic) o `http://127.0.0.1:8787/v1` (estilo OpenAI).
 
@@ -117,7 +122,8 @@ Dos cosas a tener en cuenta:
 - Los **comandos de terminal** (`co-dash`, `mem-save`, `co-recall`, `carryover …`) funcionan en
   la terminal integrada de **cualquier** herramienta — viven en tu shell (`~/.zshrc`), no en una app.
 - Los **slash commands** (`/headroom`, `/recall`, `/carryover`, `/wiki-enable`, `/vault`) y la barra 🐴/🧠
-  son **solo de Claude Code**. Las demás herramientas reciben la memoria + compresión, no el slash UI.
+  son **solo de Claude Code**. Codex recibe las funciones de ciclo de vida de Carryover mediante su
+  plugin, no la interfaz de slash commands de Claude.
 - Una herramienta **no** se auto-detecta — comparte todo solo después de apuntarla al proxy una vez.
 
 ## Instalar
@@ -164,6 +170,20 @@ claude plugin install carryover@carryover
 
 Igual necesitas el proxy de headroom para memoria/compresión:
 `pip install "headroom-ai[all]" && headroom install apply --memory`.
+
+### Instalar el plugin de Codex (opcional)
+
+El mismo repositorio es un marketplace compatible con plugins de Codex. Instalalo una vez, abrí una
+sesión nueva de Codex y revisá/confiá sus hooks con `/hooks`:
+
+```bash
+codex plugin marketplace add Cfvillarroel/carryover
+codex plugin add carryover@carryover
+```
+
+El plugin aporta auto-recall, entrega del inbox, expansión de playbooks y el prompt de continuación
+para guardar memoria. No reemplaza el proxy de Headroom: después de instalar Headroom corré
+`carryover wrap codex` si también querés compresión y backend compartido.
 
 ## Alcance: global vs por‑repo
 
