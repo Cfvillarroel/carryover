@@ -28,7 +28,7 @@ def run(script, payload, *, env=None, args=()):
 
 manifest = json.loads((ROOT / ".codex-plugin/plugin.json").read_text())
 assert manifest["name"] == "carryover"
-assert manifest["version"] == "1.22.1"
+assert manifest["version"] == "1.23.0"
 assert "Lifecycle hooks" in manifest["interface"]["capabilities"]
 
 hooks = json.loads((ROOT / "hooks/hooks.json").read_text())["hooks"]

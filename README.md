@@ -12,7 +12,7 @@
 <sub><em>one brain, every tool — packed in a carry-on 💼</em></sub>
 
 <sub>shared persistent memory · 60–95% fewer tokens · auto-wiki · Obsidian vault · cross-workspace messaging · playbooks · save-to-memory<br/>
-Claude Code · Cursor · Windsurf · Conductor — one install · 100% local</sub>
+Claude Code · Cursor · Windsurf · Codex · Hermes Agent · Conductor — one install · 100% local</sub>
 
 <p>
 <a href="https://github.com/Cfvillarroel/carryover/actions/workflows/ci.yml"><img src="https://github.com/Cfvillarroel/carryover/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -89,6 +89,7 @@ The shared memory + compression work with any agent that routes through the loca
 | Cursor | ✅ `headroom wrap cursor` (paste config) | — |
 | Windsurf / Devin | ✅ OpenAI‑compatible → base URL `http://127.0.0.1:8787/v1` | — |
 | Codex | ✅ `headroom wrap codex` | ✅ plugin: auto-recall, inbox, playbooks, save-to-memory prompt |
+| Hermes Agent | ✅ point a provider at `http://127.0.0.1:8787/v1` | ✅ integration: auto-recall, inbox, playbooks, save prompt, MCP tools, skill |
 | Copilot / Aider / Cline / Continue / Goose | ✅ `headroom wrap <tool>` | — |
 
 ### Set it up in each tool (the cross-tool part)
@@ -106,6 +107,10 @@ pointed at it **once**. (The proxy must be running: check with `carryover doctor
 - **Codex** — install the Carryover plugin for auto-recall, workspace inbox, `!playbooks`, and the
   end-of-turn save-to-memory prompt. Run `carryover wrap codex` as well when you want Headroom's
   proxy compression and shared backend.
+- **Hermes Agent** — run `bash ~/carryover/hermes/install-hermes.sh` for auto-recall, workspace
+  inbox, `!playbooks`, the save-to-memory prompt, `recall`/`remember` MCP tools and a bundled skill
+  (see [Hermes Agent](#hermes-agent)). For compression too, point a Hermes provider's base URL at
+  `http://127.0.0.1:8787/v1`.
 - **Aider / Cline / Continue / Goose / Copilot** — `carryover wrap <tool>`.
 - **Any other OpenAI/Anthropic-compatible tool** — point its base URL at the proxy:
   `http://127.0.0.1:8787` (Anthropic-style) or `http://127.0.0.1:8787/v1` (OpenAI-style).
@@ -115,8 +120,8 @@ Two things to keep in mind:
 - **Terminal commands** (`co-dash`, `mem-save`, `co-recall`, `carryover …`) work in **any**
   tool's integrated terminal — they live in your shell (`~/.zshrc`), not in a specific app.
 - **Slash commands** (`/headroom`, `/recall`, `/carryover`, `/wiki-enable`, `/vault`) and the 🐴/🧠 status
-  bar are **Claude Code only**. Codex gets the Carryover lifecycle features through its plugin, not
-  Claude's slash-command UI.
+  bar are **Claude Code only**. Codex and Hermes get the Carryover lifecycle features through their
+  own integrations, not Claude's slash-command UI.
 - A tool is **not** auto-detected — it shares everything only after you point it at the proxy once.
 
 ## Install
@@ -173,6 +178,51 @@ codex plugin add carryover@carryover
 The plugin provides automatic recall, inbox delivery, playbook expansion, and the save-to-memory
 continuation prompt. It does not replace the Headroom proxy; run `carryover wrap codex` after
 installing Headroom when you also want compression and a shared backend.
+
+## Hermes Agent
+
+[Hermes Agent](https://hermes-agent.nousresearch.com) (Nous Research) gets the full carryover
+lifecycle — same store, same memories, same wikis and vault as Claude Code and Codex:
+
+```bash
+bash ~/carryover/hermes/install-hermes.sh          # default profile
+bash ~/carryover/hermes/install-hermes.sh --profile work
+bash ~/carryover/hermes/install-hermes.sh --status
+bash ~/carryover/hermes/install-hermes.sh --uninstall
+```
+
+Restart Hermes afterwards — it reads hooks and MCP servers at startup. Requires carryover itself
+(`bash install.sh`) and Hermes installed for that profile.
+
+**What it wires up**
+
+| Piece | What it does |
+|---|---|
+| `pre_llm_call` shell hook | On a session's first turn, injects what carryover knows about the repo in `cwd` (its group) + a few `general` facts + a pointer at the Obsidian vault for graph questions. Every turn: delivers pending workspace messages and expands any `!playbook` in the prompt. After edits: raises the save-what-mattered prompt, once per session. |
+| `post_tool_call` shell hook | Flags "files changed" after `write_file` / `patch` / `terminal` — that's what arms the save prompt. |
+| `mcp_servers.carryover` | The `recall` and `remember` tools (`mcp_carryover_recall` / `mcp_carryover_remember`), so Hermes can query the store on demand and save facts mid-task. |
+| `skills/carryover` | A skill that teaches Hermes the commands (`mem-save`, `co-recall`, `co-vault`, `co-send`, …), when to use the vault instead of flat recall, and the pitfalls. |
+
+Hermes' equivalent of Claude Code's `SessionStart` + `UserPromptSubmit` is a single `pre_llm_call`
+event, so all of that context rides in one subprocess per turn. Every hook is **fail-safe**: any
+error exits 0 with an empty result and the turn proceeds untouched.
+
+**Config is edited surgically.** `hermes config set` can't express a list of hook mappings, so
+`hermes/configure-hermes.py` merges only carryover's own entries into `config.yaml` — comments,
+key order and every foreign hook / MCP server survive (verified in CI), and a `.carryover.bak`
+is kept. It also records first-use consent for the two hook commands in
+`shell-hooks-allowlist.json`, so a non-interactive Hermes start doesn't skip them.
+
+Verify the install:
+
+```bash
+hermes hooks list             # both hooks, "✓ allowed"
+hermes hooks test pre_llm_call   # fires it for real and prints the injected context
+hermes mcp test carryover        # ✓ Connected · 2 tools
+```
+
+Terminal commands (`co-dash`, `mem-save`, `co-recall`, `co-vault`, …) work from Hermes' terminal
+tool like in any other shell.
 
 ## Scope: global vs per‑repo
 
