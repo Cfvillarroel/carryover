@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "carryover-core"
+version = "2.0.0a1"
+description = "Local project decisions, open work and deliberate handoffs"
+requires-python = ">=3.9"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.scripts]
+carryover = "carryover.cli:main"
+
+[tool.setuptools]
+packages = ["carryover"]

@@ -1,5 +1,9 @@
 .DS_Store
-headroom_memory.db
-wiki/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+*.sqlite3*
+*.db*
