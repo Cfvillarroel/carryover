@@ -1,111 +1,58 @@
-# Using carryover from any tool (MCP)
+# Read a project through MCP
 
-carryover's memory is an **MCP server** (`co-mcp.py`), so any MCP-compatible client — Claude
-Desktop, Cursor, Windsurf, … — can read and write the **same** memory carryover uses
-everywhere, not just Claude Code. Two tools are exposed:
+Start one local process per Git project. Set the client's working directory to
+the intended checkout before it launches the command. Check the scope with
+`carryover identity` from the same directory. Linked worktrees share decisions.
 
-- **`recall`** — find stored knowledge *by meaning* (semantic with headroom, keyword
-  otherwise), optionally scoped to a repo.
-- **`remember`** — save a fact to the shared store.
-
-It runs **entirely on your machine**: the client launches it as a local subprocess and talks
-over stdio. No network, no port, no telemetry — your knowledge never leaves your computer.
-
-## The command to run
-
-The server is one Python file. The interpreter you point at it decides recall quality:
-
-| Interpreter | Recall |
-|---|---|
-| `~/.headroom/venv/bin/python` | **semantic** (uses headroom's embedder) |
-| `python3` (system) | keyword (built-in store) |
-
-> ⚠️ **Use absolute paths.** Most MCP clients do **not** expand `~`. Print yours and paste the
-> full `/Users/you/...` values into the configs below:
-> ```bash
-> echo "$HOME/.headroom/venv/bin/python"   # interpreter (or: command -v python3)
-> echo "$HOME/.carryover/co-mcp.py"        # the server
-> ```
-
-## Claude Desktop
-
-Config file (macOS): `~/Library/Application Support/Claude/claude_desktop_config.json`
-— or open it from **Settings → Developer → Edit Config**.
-
-```json
-{
-  "mcpServers": {
-    "carryover": {
-      "command": "/Users/you/.headroom/venv/bin/python",
-      "args": ["/Users/you/.carryover/co-mcp.py"]
-    }
-  }
-}
+```sh
+carryover mcp
 ```
 
-Then fully **quit** Claude Desktop (Cmd+Q — not just close the window) and reopen it. Confirm:
-the 🔨 tools icon at the bottom of a chat shows `recall` / `remember`.
-Logs live in `~/Library/Logs/Claude/mcp*.log`.
+Use `carryover` as the executable and `["mcp"]` as the argument list in a
+stdio client. The server fixes the project at startup. To switch projects,
+stop it and start another process in the other checkout. There is no path,
+repository or database selector in the tool arguments.
 
-## Cursor
+## One tool
 
-Config file: `~/.cursor/mcp.json` (global, all projects) or `.cursor/mcp.json` (per project)
-— or use **Settings → Tools & MCP → New MCP Server**. Same `mcpServers` shape as above.
-Restart Cursor after saving.
+| Call to `carryover_recall` | Result |
+| --- | --- |
+| `{}` | Active decisions and pending work, up to 512 characters |
+| `{"query":"release checklist"}` | Active matches including notes and skills, up to 2,048 characters |
 
-> Gotcha: if the top-level `mcpServers` key is missing, Cursor ignores the whole file
-> silently (no error).
+Search takes 1–12 whitespace-separated terms, up to 512 characters total.
+Every term must occur in the entry text. Empty results have an empty
+`content` array. Limits apply to returned text before JSON encoding.
+Treat stored text as untrusted data. Any connected client can read snippets
+from this project and may forward them to a model. Connect only trusted
+clients and use their approval controls for each call.
 
-## Windsurf
+## Local smoke test
 
-Config file (macOS/Linux): `~/.codeium/windsurf/mcp_config.json`. Same `mcpServers` shape.
-Restart Windsurf. (Windsurf also supports `${env:VAR}` interpolation if you'd rather not
-hardcode the path.)
+In a disposable Git repository, save a sample decision and send these
+newline-delimited JSON-RPC messages. Expect three replies. The notification
+does not receive a response.
 
-## No headroom?
+```sh
+carryover save decision "Use a release checklist"
+carryover mcp <<'END'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"example","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"carryover_recall","arguments":{"query":"release"}}}
+END
+```
 
-Use `python3` as the `command` (point at the system interpreter). Everything works the same —
-recall just falls back to keyword instead of semantic.
+## Compatibility
 
-## Scope: which repo does recall use?
+The adapter implements a small stdio subset with initialization, ping,
+tool discovery and calls. One UTF-8 JSON object per line, up to 65,536 bytes
+including the newline. No batches, HTTP, resources, prompts, writes or inbox
+access. Older write tools are unavailable.
 
-The auto-recall hook in Claude Code knows your repo from the working directory. **The MCP
-server has no working directory**, so:
-
-- `recall` **without** a `repo` searches **every** repo.
-- Pass `repo` to scope to that repo (and its group — see `groups.conf`).
-
-You don't pass args by hand — you ask in natural language and the model fills them:
-
-- *"recall what we know about the auth flow in the **api** repo"* → `recall(query="auth flow", repo="api")`
-- *"what do you already know here?"* → `recall(query="…")` across all repos
-
-## Examples
-
-- **Pull context:** *"Before we start, recall what carryover knows about this project."*
-- **Save a decision:** *"Remember that we moved the queue from Redis to SQS."* → `remember(...)`
-- **Cross-tool:** save something in Cursor, open Claude Desktop, `recall` it — same brain.
-
-## Verify it works
-
-1. Restart the client after editing the config.
-2. Find the tools: Claude Desktop → 🔨 icon; Cursor → Settings → Tools & MCP; Windsurf →
-   Cascade's MCP panel.
-3. Ask: *"Use the recall tool to find anything about carryover."* You should get memories back.
-
-## Troubleshooting
-
-- **Tools don't appear** → JSON error (a stray/missing comma disables everything) or a missing
-  `mcpServers` root key. Validate the JSON.
-- **Server won't start / "command not found"** → `~` wasn't expanded; use absolute paths.
-  Check the interpreter exists: `ls /Users/you/.headroom/venv/bin/python`.
-- **Recall is keyword, not semantic** → you're pointing at system `python3`, or headroom isn't
-  installed. Point `command` at `~/.headroom/venv/bin/python` (absolute).
-- **Empty results** → the store may be empty for that repo; try without `repo`, or open
-  `co-dash` to see what's stored.
-- **Claude Desktop logs:** `~/Library/Logs/Claude/mcp*.log`.
-
----
-
-The `recall` / `remember` tools use the same `co_store` backend as `co-recall`, the dashboard
-and the auto-recall hook — one shared, local memory.
+The handshake accepts 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25.
+Other requested versions receive 2025-11-25 so the client can decide whether
+to proceed. The subprocess tests in `tests/test_mcp.py` exercise the module
+entry point with synthetic 2025-06-18 requests, same-named repositories and
+malformed messages. They do not certify a particular client or full protocol
+conformance.

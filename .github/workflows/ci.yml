@@ -1,48 +1,31 @@
-name: ci
+name: core
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
-  lint:
-    runs-on: ubuntu-latest
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+        python: ["3.9", "3.12"]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: bash syntax (-n)
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v
+      - run: python tests/bench_core.py v2
+      - run: python -m pip wheel --no-deps --wheel-dir dist .
+      - name: Smoke test isolated wheel
         run: |
-          for f in install.sh uninstall.sh hermes/install-hermes.sh wiki/*.sh wiki/pre-push claude/hooks/*.sh hooks/*.sh; do
-            echo "checking $f"; bash -n "$f"
-          done
-      - name: python syntax
-        run: python3 -m py_compile dash/carryover-dash.py claude/hooks/*.py hooks/*.py hermes/configure-hermes.py hermes/hooks/*.py
-      - name: no hook drift (plugin copies == canonical)
-        run: |
-          for f in mem-save.py mem-save.sh carryover-recall.sh; do
-            diff "hooks/$f" "claude/hooks/$f" && echo "in sync: $f"
-          done
-      - name: JSON manifests valid
-        run: |
-          python3 - <<'PY'
-          import json, glob
-          for f in glob.glob(".claude-plugin/*.json") + glob.glob(".codex-plugin/*.json") + ["hooks/hooks.json"]:
-              json.load(open(f)); print("ok", f)
-          PY
-      - name: Codex plugin integration test
-        run: python3 tests/test_codex_plugin.py
-      - name: Hermes integration contract test
-        run: python3 tests/test_hermes_plugin.py
-      - name: TOML commands valid
-        run: |
-          python3 - <<'PY'
-          import tomllib, glob
-          for f in glob.glob("commands/*.toml"):
-              tomllib.load(open(f, "rb")); print("ok", f)
-          PY
-      - name: dedup unit test
-        run: python3 tests/test_dedup.py
-      - name: memory backend (builtin) test
-        run: python3 tests/test_store.py
-      - name: Obsidian vault export/import test
-        run: python3 tests/test_vault.py
-      - name: install/uninstall sandbox test
-        run: bash tests/sandbox-test.sh
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/python" -m pip install --no-index --no-deps dist/*.whl
+          cd "$RUNNER_TEMP"
+          export CARRYOVER_V2_HOME="$RUNNER_TEMP/test-state"
+          git init -q sample
+          cd sample
+          "$RUNNER_TEMP/clean/bin/carryover" init
+          "$RUNNER_TEMP/clean/bin/carryover" save decision "Check package"
+          "$RUNNER_TEMP/clean/bin/carryover" brief | grep -F "Check package"
